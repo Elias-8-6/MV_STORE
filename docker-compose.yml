@@ -1,0 +1,65 @@
+services:
+  # ─── BASE DE DATOS ────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine        
+    container_name: tienda_db
+    restart: unless-stopped          
+    environment:
+      POSTGRES_USER: ${DB_USER}      
+      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "5432:5432"                  
+    volumes:
+      - postgres_data:/var/lib/postgresql/data  
+    networks:
+      - tienda_net
+
+  # ─── BACKEND ──────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend             
+      dockerfile: Dockerfile         
+    container_name: tienda_backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASS}@postgres:5432/${DB_NAME}
+      JWT_SECRET: ${JWT_SECRET}
+      NODE_ENV: development
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./backend:/app               
+      - /app/node_modules 
+    command: npm run start:dev           
+    depends_on:
+      - postgres                     
+    networks:
+      - tienda_net
+
+  # ─── FRONTEND ─────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: tienda_frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:4000   
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - tienda_net
+
+# ─── RECURSOS COMPARTIDOS ───────────────────────────────────────
+volumes:
+  postgres_data:    
+
+networks:
+  tienda_net:       
+    driver: bridge
